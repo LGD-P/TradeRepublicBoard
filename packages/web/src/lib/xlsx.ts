@@ -554,25 +554,26 @@ export function buildWorkbookFromView(v: View, lang: "en" | "fr"): Uint8Array {
     [10, 14, 14, 12, 14, 15, 14, 12].forEach((w, i) => sh.width(i + 1, w));
     sh.put(1, 1, L.yr_title, s({ font: fTitle(16), align: A_L })); sh.merge(1, 1, 1, 8);
     L.yr_cols.forEach((t, i) => sh.put(3, 1 + i, t, hdr()));
-    const taxByYear = new Map(v.tax.map((t) => [Number(t.year), Number(t.contributions ?? 0)]));
+    // ETFs only, like the CLI workbook: single stocks have their own sheet.
+    const etfIsins = new Set(v.etfs.map((e) => e.isin));
     let r = 4; let tBuys = 0, tSav = 0, tCost = 0, tVal = 0;
     for (const y of v.years) {
-      const mm = v.byYear[y].monthly;
+      const mm = v.byYear[y].monthly.flatMap((m) => m.instruments).filter((i) => etfIsins.has(i.isin));
+      if (!mm.length) continue;
       const buys = mm.reduce((a, m) => a + m.buys, 0), sav = mm.reduce((a, m) => a + m.saveback, 0);
-      const cost = buys + sav;
-      const val = v.byYear[y].etfs.reduce((a, e) => a + e.value, 0);
-      const gain = val - cost;
+      const cost = mm.reduce((a, m) => a + m.cost, 0), val = mm.reduce((a, m) => a + m.value, 0);
+      const gain = val - cost, paid = buys + sav;
       sh.put(r, 1, y, labelC());
       sh.put(r, 2, buys, eur()); sh.put(r, 3, sav, eur()); sh.put(r, 4, 0, eur());
       sh.put(r, 5, cost, eur()); sh.put(r, 6, val, eur());
-      sh.put(r, 7, gain, eurPL(gain)); sh.put(r, 8, cost ? gain / cost : 0, pctPL(cost ? gain / cost : 0));
+      sh.put(r, 7, gain, eurPL(gain)); sh.put(r, 8, paid ? gain / paid : 0, pctPL(paid ? gain / paid : 0));
       tBuys += buys; tSav += sav; tCost += cost; tVal += val; r++;
     }
-    const tGain = tVal - tCost;
+    const tGain = tVal - tCost, tPaid = tBuys + tSav;
     sh.put(r, 1, L.total, total());
     sh.put(r, 2, tBuys, eur(true)); sh.put(r, 3, tSav, eur(true)); sh.put(r, 4, 0, eur(true));
     sh.put(r, 5, tCost, eur(true)); sh.put(r, 6, tVal, eur(true));
-    sh.put(r, 7, tGain, eurPL(tGain, true)); sh.put(r, 8, tCost ? tGain / tCost : 0, pctPL(tCost ? tGain / tCost : 0, true));
+    sh.put(r, 7, tGain, eurPL(tGain, true)); sh.put(r, 8, tPaid ? tGain / tPaid : 0, pctPL(tPaid ? tGain / tPaid : 0, true));
     sheets.push(sh);
   }
 
