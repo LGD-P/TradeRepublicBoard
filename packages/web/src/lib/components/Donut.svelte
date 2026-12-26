@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { View } from "@tr/core";
 
-  import { eur } from "$lib/format";
+  import { eur, share } from "$lib/format";
   import { t } from "$lib/i18n";
 
   let { allocation, total }: { allocation: View["allocation"]; total: number } = $props();
@@ -36,7 +36,7 @@
     <li>
       <i class="sw" style="background:{colors[i % colors.length]}"></i>
       <span class="al-name">{a.name}</span>
-      <span class="al-pct num">{(a.pct * 100).toFixed(1)}%</span>
+      <span class="al-pct num">{share(a.pct)}</span>
       <span class="al-eur num">{eur(a.value)}</span>
     </li>
   {/each}
