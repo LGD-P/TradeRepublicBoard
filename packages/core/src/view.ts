@@ -160,6 +160,7 @@ export interface YearPerf {
   toMonth: number;
   startValue: number;
   invested: number;    // buys + saveback - sales
+  fees: number;
   endValue: number;
   gain: number;        // what the market added: endValue - startValue - invested
   pct: number | null;  // gain / money at work (Modified Dietz); null if undefined
@@ -248,17 +249,18 @@ function computeAnnual(model: Model, series: SeriesPoint[]): YearPerf[] {
     const points = series.filter((p) => p.year === year);
     const from = day(i === 0 ? dates[0] : `${year - 1}-12-31`);
     const to = day(i === years.length - 1 ? dates[dates.length - 1] : `${year}-12-31`);
-    let invested = 0, atWork = startValue;
+    let invested = 0, fees = 0, atWork = startValue;
     for (const e of journal) {
       if (+e.date.slice(0, 4) !== year) continue;
       const total = n(e.total);
       invested += total;
+      fees += n(e.fee);
       atWork += total * (to > from ? (to - day(e.date.slice(0, 10))) / (to - from) : 1);
     }
     const endValue = points[points.length - 1].value;
     const gain = endValue - startValue - invested;
     const row = { year, fromMonth: points[0].month, toMonth: points[points.length - 1].month,
-                  startValue, invested, endValue, gain, pct: atWork > 0 ? gain / atWork : null };
+                  startValue, invested, fees, endValue, gain, pct: atWork > 0 ? gain / atWork : null };
     startValue = endValue;
     return row;
   });
