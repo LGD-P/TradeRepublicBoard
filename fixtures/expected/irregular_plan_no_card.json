@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "instruments": [
+    {
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)"
+    }
+  ],
+  "etf_journal": [
+    {
+      "date": "2025-01-02",
+      "kind": "buy",
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)",
+      "price": "100.0000",
+      "shares": "0.4137000000",
+      "total": "41.37",
+      "fee": "0.00",
+      "comment": null
+    },
+    {
+      "date": "2025-02-03",
+      "kind": "buy",
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)",
+      "price": "101.0000",
+      "shares": "0.4269306931",
+      "total": "43.12",
+      "fee": "0.00",
+      "comment": null
+    },
+    {
+      "date": "2025-03-03",
+      "kind": "buy",
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)",
+      "price": "102.0000",
+      "shares": "0.4401960784",
+      "total": "44.90",
+      "fee": "0.00",
+      "comment": null
+    }
+  ],
+  "stock_trades": [],
+  "stock_positions": [],
+  "monthly_value": [
+    {
+      "year": 2025,
+      "month": 1,
+      "buys": "41.37",
+      "saveback": "0.00",
+      "cost_of_month": "41.37",
+      "cumulative_cost": "41.37",
+      "portfolio_value": "41.37"
+    },
+    {
+      "year": 2025,
+      "month": 2,
+      "buys": "43.12",
+      "saveback": "0.00",
+      "cost_of_month": "43.12",
+      "cumulative_cost": "84.49",
+      "portfolio_value": "84.90"
+    },
+    {
+      "year": 2025,
+      "month": 3,
+      "buys": "44.90",
+      "saveback": "0.00",
+      "cost_of_month": "44.90",
+      "cumulative_cost": "129.39",
+      "portfolio_value": "130.64"
+    }
+  ],
+  "tax": [
+    {
+      "year": 2025,
+      "interest": "0.00",
+      "realised_gain": "0.00",
+      "contributions": "129.39"
+    }
+  ]
+}

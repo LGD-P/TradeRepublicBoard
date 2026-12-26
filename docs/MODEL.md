@@ -44,9 +44,16 @@ Strings (not floats) avoid cross-language float drift. In TypeScript use
 ```
 
 ## Notes
-- **Round-up** (spare change) is captured as `kind: "saveback"` with
-  `comment: "card_roundup"`. Promoting it to its own category is a separate sprint
-  (needs a real export sample to confirm the CSV `type`).
+- **Round-up** (card spare change) is the holder's own money, so it is a
+  `kind: "buy"` entry flagged with `comment: "card_roundup"`, and it counts in
+  `buys` / `contributions`. Real exports carry **no dedicated type** for it: it is
+  a plain "Savings plan execution" buy, so both cores infer it. When the export has
+  card payments, the plan executions of one ISIN that match no benefit credit are
+  round-ups if their amount is not a whole number of euros and appears fewer than
+  3 times, provided there are at least 2 distinct such amounts. A whole-euro amount
+  counts only within 10 days after another round-up and up to the largest one.
+  A credit whose type contains `SPARE` or `ROUND` is still honoured.
+  Limit: a one-off, irregular change to a plan can be taken for a round-up.
 - `monthly_value.portfolio_value` uses **transaction-date prices** (deterministic
   from the CSV). The workbook/UI may override the *last* point with a live price;
   that's a renderer concern, not part of this contract.
