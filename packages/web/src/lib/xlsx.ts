@@ -556,6 +556,7 @@ export function buildWorkbookFromView(v: View, lang: "en" | "fr"): Uint8Array {
     L.yr_cols.forEach((t, i) => sh.put(3, 1 + i, t, hdr()));
     // ETFs only, like the CLI workbook: single stocks have their own sheet.
     const etfIsins = new Set(v.etfs.map((e) => e.isin));
+    const feesOf = new Map(v.annual.map((y) => [y.year, y.fees]));
     let r = 4; let tBuys = 0, tSav = 0, tCost = 0, tVal = 0;
     for (const y of v.years) {
       const mm = v.byYear[y].monthly.flatMap((m) => m.instruments).filter((i) => etfIsins.has(i.isin));
@@ -564,14 +565,14 @@ export function buildWorkbookFromView(v: View, lang: "en" | "fr"): Uint8Array {
       const cost = mm.reduce((a, m) => a + m.cost, 0), val = mm.reduce((a, m) => a + m.value, 0);
       const gain = val - cost, paid = buys + sav;
       sh.put(r, 1, y, labelC());
-      sh.put(r, 2, buys, eur()); sh.put(r, 3, sav, eur()); sh.put(r, 4, 0, eur());
+      sh.put(r, 2, buys, eur()); sh.put(r, 3, sav, eur()); sh.put(r, 4, feesOf.get(y) ?? 0, eur());
       sh.put(r, 5, cost, eur()); sh.put(r, 6, val, eur());
       sh.put(r, 7, gain, eurPL(gain)); sh.put(r, 8, paid ? gain / paid : 0, pctPL(paid ? gain / paid : 0));
       tBuys += buys; tSav += sav; tCost += cost; tVal += val; r++;
     }
     const tGain = tVal - tCost, tPaid = tBuys + tSav;
     sh.put(r, 1, L.total, total());
-    sh.put(r, 2, tBuys, eur(true)); sh.put(r, 3, tSav, eur(true)); sh.put(r, 4, 0, eur(true));
+    sh.put(r, 2, tBuys, eur(true)); sh.put(r, 3, tSav, eur(true)); sh.put(r, 4, k.fees, eur(true));
     sh.put(r, 5, tCost, eur(true)); sh.put(r, 6, tVal, eur(true));
     sh.put(r, 7, tGain, eurPL(tGain, true)); sh.put(r, 8, tPaid ? tGain / tPaid : 0, pctPL(tPaid ? tGain / tPaid : 0, true));
     sheets.push(sh);

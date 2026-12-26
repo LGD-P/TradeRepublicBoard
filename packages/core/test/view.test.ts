@@ -113,6 +113,14 @@ describe("annual performance", () => {
     expect(a.pct).toBeCloseTo(200 / 1500, 3);  // 1000 all year + 1000 for half of it
   });
 
+  it("splits the fees by year", () => {
+    const m = model([["2024-06-01", "buy", 10, 100], ["2025-06-01", "buy", 1, 100], ["2025-07-01", "sell", -1, 100]]);
+    m.etf_journal.forEach((e, i) => (e.fee = ["1.00", "0.50", "1.00"][i]));
+    const v = computeView(m);
+    expect(v.annual.map((y) => y.fees)).toEqual([1, 1.5]);
+    expect(v.kpis.fees).toBeCloseTo(2.5, 6);
+  });
+
   it("does not take a sale for a loss", () => {
     const [a, b] = computeView(model([["2024-06-01", "buy", 10, 100], ["2025-06-01", "sell", -5, 120]])).annual;
     expect(a.gain).toBeCloseTo(0, 6);
