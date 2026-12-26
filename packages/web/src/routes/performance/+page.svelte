@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnnualPerf from "$lib/components/AnnualPerf.svelte";
   import CompoundCard from "$lib/components/CompoundCard.svelte";
   import SourceMonths from "$lib/components/SourceMonths.svelte";
   import SourceTiles from "$lib/components/SourceTiles.svelte";
@@ -72,9 +73,14 @@
     {/key}
   </section>
 
+  {#if v.annual.length}<AnnualPerf annual={v.annual} />{/if}
+
   <SourceTiles sources={v.sources} />
   <SourceMonths months={v.sources.monthly} />
-  {#if v.sources.roundup.invested + v.sources.saveback.invested > 0}<CompoundCard sources={v.sources} />{/if}
+  {#if v.etfs.length}
+    <!-- a new import starts a new simulation; a price refresh keeps the current one -->
+    {#key v.etfs.map((e) => e.isin + e.costBasis).sort().join()}<CompoundCard sources={v.sources} />{/key}
+  {/if}
 
   <section class="card">
     <div class="card-head"><h2 class="card-title">{$t("perf_break")}</h2></div>

@@ -40,6 +40,11 @@ export function share(v: number): string {
   }).format(v);
 }
 
+/** Number for an input field: localised decimal sign, no grouping, no padding. */
+export function plain(v: number, decimals: number): string {
+  return new Intl.NumberFormat(loc(), { maximumFractionDigits: decimals, useGrouping: false }).format(v);
+}
+
 export function shares(v: number): string {
   return new Intl.NumberFormat(loc(), { maximumFractionDigits: 4 }).format(v);
 }
@@ -49,9 +54,12 @@ const MONTHS = {
   fr: ["Janv", "Févr", "Mars", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"],
 };
 
+export function monthName(month: number): string {
+  return MONTHS[current.current === "fr" ? "fr" : "en"][month - 1];
+}
+
 export function monthLabel(year: number, month: number): string {
-  const l = current.current === "fr" ? "fr" : "en";
-  return `${MONTHS[l][month - 1]} ${year}`;
+  return `${monthName(month)} ${year}`;
 }
 
 export function toneClass(v: number): string {

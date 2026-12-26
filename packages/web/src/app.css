@@ -258,7 +258,7 @@ a.ah-isin:hover { color: var(--accent); }
 .ci-controls { display: flex; flex-wrap: wrap; gap: 14px 32px; }
 .ci-ctl { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .ci-ctl b { color: var(--text); }
-.ci-ctl input { width: 220px; max-width: 100%; accent-color: var(--accent); }
+.ci-ctl input[type="range"] { width: 220px; max-width: 100%; accent-color: var(--accent); }
 .ci-bar { display: flex; gap: 2px; height: 16px; margin: 14px 0 10px; }
 .ci-bar i { flex-basis: 0; min-width: 2px; }
 .ci-bar i:first-child { border-radius: 4px 0 0 4px; }
@@ -267,6 +267,17 @@ a.ah-isin:hover { color: var(--accent); }
 .ci-simple { background: color-mix(in srgb, var(--accent) 65%, var(--surface)); }
 .ci-compound { background: var(--accent); }
 .ci-parts { margin-bottom: 16px; }
+.ci-years { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ci-years .px-input { width: 52px; }
+.ci-hint { font-size: 11.5px; color: var(--muted); }
+.ci-diff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px;
+  color: var(--text-2); margin: 10px 0 0; }
+.ci-tbl td:first-child { min-width: 150px; }
+.ci-tbl .px-input { width: 84px; }
+.ci-tbl td:nth-child(3) .px-input { width: 56px; }
+.nf { display: inline-flex; align-items: center; gap: 5px; }
+.nf-u { font-size: 12px; color: var(--muted); }
+.ann-part { color: var(--muted); }
 
 /* settings */
 .set-lead { font-size: 13px; color: var(--text-2); margin: 0; }
