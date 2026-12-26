@@ -1,4 +1,7 @@
 <script lang="ts">
+  import CompoundCard from "$lib/components/CompoundCard.svelte";
+  import SourceMonths from "$lib/components/SourceMonths.svelte";
+  import SourceTiles from "$lib/components/SourceTiles.svelte";
   import ValueChart from "$lib/components/ValueChart.svelte";
   import { eur, eurSigned, monthLabel, pct, toneClass } from "$lib/format";
   import { t } from "$lib/i18n";
@@ -68,6 +71,10 @@
       <ValueChart series={filterSeries(v.series, range)} theme={$theme} />
     {/key}
   </section>
+
+  <SourceTiles sources={v.sources} />
+  <SourceMonths months={v.sources.monthly} />
+  {#if v.sources.roundup.invested + v.sources.saveback.invested > 0}<CompoundCard sources={v.sources} />{/if}
 
   <section class="card">
     <div class="card-head"><h2 class="card-title">{$t("perf_break")}</h2></div>

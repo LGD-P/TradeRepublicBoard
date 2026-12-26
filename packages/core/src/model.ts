@@ -141,6 +141,41 @@ interface Entry {
   fee: number;
 }
 
+/**
+ * Indexes of the buys that are card round-ups (spare change).
+ *
+ * Trade Republic exports them as plain "Savings plan execution" buys, with no
+ * dedicated type, so they are recognised by their shape: with card payments in
+ * the export, one instrument receives several plan executions of irregular,
+ * non-whole amounts. An amount seen 3+ times is a regular plan. A whole-euro
+ * amount only counts right after another round-up, and never above the largest.
+ */
+function findRoundups(rows: Row[], buys: Row[], used: boolean[]): Set<number> {
+  const found = new Set<number>();
+  if (!rows.some((r) => r.type.startsWith("CARD_TRANSACTION"))) return found;
+  const byIsin = new Map<string, { i: number; cents: number; day: number }[]>();
+  buys.forEach((b, i) => {
+    if (used[i] || !(b.description ?? "").trim().toLowerCase().startsWith("savings plan execution")) return;
+    const p = { i, cents: Math.round(Math.abs(num(b.amount) ?? 0) * 100), day: dayNum(b.date) };
+    const plan = byIsin.get(b.symbol);
+    if (plan) plan.push(p);
+    else byIsin.set(b.symbol, [p]);
+  });
+  for (const plan of byIsin.values()) {
+    const seen = new Map<number, number>();
+    for (const p of plan) seen.set(p.cents, (seen.get(p.cents) ?? 0) + 1);
+    const odd = plan.filter((p) => p.cents % 100 !== 0 && seen.get(p.cents)! < 3);
+    if (new Set(odd.map((p) => p.cents)).size < 2) continue;
+    const largest = odd.reduce((m, p) => Math.max(m, p.cents), 0);
+    for (const p of odd) found.add(p.i);
+    for (const p of plan) {
+      const whole = p.cents % 100 === 0 && seen.get(p.cents)! < 3 && p.cents <= largest;
+      if (whole && odd.some((o) => p.day - o.day >= 0 && p.day - o.day <= 10)) found.add(p.i);
+    }
+  }
+  return found;
+}
+
 function buildEtfJournal(rows: Row[], names: Map<string, string>): Entry[] {
   const fund = rows.filter((r) => isTrade(r) && r.asset_class === "FUND");
   const buys = fund.filter((r) => direction(r) === "BUY");
@@ -170,10 +205,12 @@ function buildEtfJournal(rows: Row[], names: Map<string, string>): Entry[] {
     }
   }
 
+  // Round-ups stay "buy" entries (the holder's own money), only flagged.
+  const roundups = findRoundups(rows, buys, used);
   const entries: Entry[] = [];
   buys.forEach((b, i) => {
-    const benefit = benefitOf.has(i);
-    const roundup = benefit && isRoundupType(benefitOf.get(i)!);
+    const roundup = roundups.has(i) || (benefitOf.has(i) && isRoundupType(benefitOf.get(i)!));
+    const benefit = benefitOf.has(i) && !roundup;
     entries.push({
       date: b.date,
       kind: benefit ? "saveback" : "buy",
@@ -293,7 +330,8 @@ function monthlyHistoricValue(entries: Entry[], months: [number, number][]): num
 }
 
 function commentCode(e: Entry): string | null {
-  if (e.kind === "saveback") return e.isRoundup ? "card_roundup" : "card_saveback";
+  if (e.isRoundup) return "card_roundup";
+  if (e.kind === "saveback") return "card_saveback";
   if (e.kind === "sell") return "sell";
   return null;
 }
