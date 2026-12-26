@@ -177,7 +177,7 @@ TXT = {
         # Dashboard
         "db_title": "Dashboard — overview",
         "db_cards": ["Contributions\n(buys)", "Saveback\nreceived",
-                     "Total cost\n(buys + saveback)", "Fees",
+                     "Total cost\n(buys + saveback − sales)", "Fees",
                      "Portfolio\ncurrent value", "Gain/loss (€)", "Gain/loss (%)"],
         "db_perf": "Performance",
         "db_perf_cols": ["—", "Basis", "Gain/loss (€)", "Gain/loss (%)", "What it measures"],
@@ -190,12 +190,12 @@ TXT = {
         "db_month_section": "Monthly detail — portfolio value over time",
         "db_mcols": ["Month", "Buys (€)", "Saveback (€)", "Cost of month (€)",
                      "Cumulative cost (€)", "Portfolio value (€)",
-                     "Unrealised gain/loss (€)", "Unrealised gain/loss (%)"],
+                     "Gain/loss (€)", "Gain/loss (%)"],
         "db_month_note": "Portfolio value = your shares priced at each month's "
                          "transactions; last point = current price. Indicative "
                          "(prices at transaction dates).",
         "db_chart_line": "Invested cost vs portfolio value",
-        "db_chart_bar": "Unrealised gain/loss over time (€)",
+        "db_chart_bar": "Gain/loss over time (€)",
         "db_chart_pie": "Split (current value)",
         # Tax
         "tax_title": "Tax — summary for your filing",
@@ -344,7 +344,7 @@ TXT = {
         "etf_chart_m_bar": "+/- value par mois (année choisie)",
         "db_title": "Dashboard — synthèse globale",
         "db_cards": ["Versements\n(achats)", "Saveback\nreçu",
-                     "Coût total\n(achats + saveback)", "Frais",
+                     "Coût total\n(achats + saveback − ventes)", "Frais",
                      "Valeur actuelle\nportefeuille", "+/- value (€)", "+/- value (%)"],
         "db_perf": "Performance",
         "db_perf_cols": ["—", "Base de calcul", "+/- value (€)", "+/- value (%)",
@@ -359,12 +359,12 @@ TXT = {
         "db_month_section": "Détail mensuel — valeur du portefeuille au fil du temps",
         "db_mcols": ["Mois", "Achats (€)", "Saveback (€)", "Coût du mois (€)",
                      "Cumul coût (€)", "Valeur portefeuille (€)",
-                     "+/- value latente (€)", "+/- value latente (%)"],
+                     "+/- value (€)", "+/- value (%)"],
         "db_month_note": "Valeur portefeuille = tes parts valorisées au cours de "
                          "chaque mois (prix des transactions TR) ; dernier point = "
                          "cours du jour. Vue indicative (cours en date de transaction).",
         "db_chart_line": "Coût investi vs valeur du portefeuille",
-        "db_chart_bar": "+/- value latente au fil du temps (€)",
+        "db_chart_bar": "+/- value au fil du temps (€)",
         "db_chart_pie": "Répartition (valeur actuelle)",
         "tax_title": "Fiscalité — récapitulatif pour la déclaration",
         "tax_sub": "Compte-titres ordinaire (CTO) — imposition au PFU 30 % "
@@ -1048,6 +1048,11 @@ def build_investments(ws, entries, name_isin, by_isin, by_name):
 #  Yearly summary sheet
 # ==========================================================================
 
+# Costs are net of sales (a sale is a negative total in the journal), so that
+# "value - cost" keeps what was earned on shares already sold. Percentages divide
+# by the money put in (buys + saveback). A value of 0 may just mean "all sold":
+# gains are left blank only while no price is known (no number in column J).
+
 def build_yearly(ws, L, years):
     ws.sheet_view.showGridLines = False
     widths(ws, {"A": 12, "B": 15, "C": 14, "D": 11, "E": 15, "F": 15, "G": 15, "H": 13})
@@ -1070,11 +1075,13 @@ def build_yearly(ws, L, years):
             F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 4, '=SUMIF({INV}!$B${a}:$B${b},$A{r},{INV}!$K${a}:$K${b})'.format(
             INV=INV, a=a, b=b, r=r), F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 5, "=B{r}+C{r}".format(r=r), F_CALC, None, FMT_EUR, border=B_ALL)
+        put(ws, r, 5, '=SUMIF({INV}!$B${a}:$B${b},$A{r},{INV}!$H${a}:$H${b})'.format(
+            INV=INV, a=a, b=b, r=r), F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 6, '=SUMIFS({INV}!$J${a}:$J${b},{INV}!$B${a}:$B${b},$A{r})'.format(
             INV=INV, a=a, b=b, r=r), F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 7, '=IF(F{r}=0,"",F{r}-E{r})'.format(r=r), F_CALC, None, FMT_EUR_PL, border=B_ALL)
-        put(ws, r, 8, '=IF(OR(E{r}=0,F{r}=0),"",(F{r}-E{r})/E{r})'.format(r=r),
+        put(ws, r, 7, '=IF(COUNTIFS({INV}!$B${a}:$B${b},$A{r},{INV}!$J${a}:$J${b},">-1E+99")=0,"",'
+            'F{r}-E{r})'.format(INV=INV, a=a, b=b, r=r), F_CALC, None, FMT_EUR_PL, border=B_ALL)
+        put(ws, r, 8, '=IF(OR(B{r}+C{r}=0,G{r}=""),"",G{r}/(B{r}+C{r}))'.format(r=r),
             F_CALC, None, FMT_PCT_PL, border=B_ALL)
 
     rt = r0 + len(years)
@@ -1084,7 +1091,8 @@ def build_yearly(ws, L, years):
         Lc = get_column_letter(col)
         put(ws, rt, col, "=SUM({L}{a}:{L}{b})".format(L=Lc, a=r0, b=rt - 1),
             F_TOTAL, None, f, border=B_ALL)
-    put(ws, rt, 8, '=IF(OR(E{rt}=0,F{rt}=0),"",(F{rt}-E{rt})/E{rt})'.format(rt=rt),
+    put(ws, rt, 8, '=IF(OR(B{rt}+C{rt}=0,COUNT(G{a}:G{b})=0),"",G{rt}/(B{rt}+C{rt}))'.format(
+        rt=rt, a=r0, b=rt - 1),
         F_TOTAL, None, FMT_PCT_PL, border=B_ALL)
     colour_pl(ws, "G{a}:H{b}".format(a=r0, b=rt))
 
@@ -1120,13 +1128,14 @@ def build_by_etf(ws, L, years):
         put(ws, r, 4, '=IF($A{r}="","",SUMIFS({INV}!$H${a}:$H${b},{INV}!$E${a}:$E${b},$A{r},'
             '{INV}!$D${a}:$D${b},"{sb}"))'.format(INV=INV, a=a, b=b, r=r, sb=sb),
             F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 5, '=IF($A{r}="","",C{r}+D{r})'.format(r=r), F_CALC, None, FMT_EUR, border=B_ALL)
+        put(ws, r, 5, '=IF($A{r}="","",SUMIF({INV}!$E${a}:$E${b},$A{r},{INV}!$H${a}:$H${b}))'.format(
+            INV=INV, a=a, b=b, r=r), F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 6, '=IF($A{r}="","",IFERROR(VLOOKUP($A{r},{INV}!{rg},3,0),""))'.format(
             INV=INV, rg=rg, r=r), F_CALC, None, FMT_PRICE, border=B_ALL)
         put(ws, r, 7, '=IF(OR($A{r}="",B{r}="",F{r}=""),"",B{r}*F{r})'.format(r=r),
             F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 8, '=IF(G{r}="","",G{r}-E{r})'.format(r=r), F_CALC, None, FMT_EUR_PL, border=B_ALL)
-        put(ws, r, 9, '=IF(OR(E{r}=0,G{r}=""),"",H{r}/E{r})'.format(r=r),
+        put(ws, r, 9, '=IF(G{r}="","",IF(C{r}+D{r}=0,"",H{r}/(C{r}+D{r})))'.format(r=r),
             F_CALC, None, FMT_PCT_PL, border=B_ALL)
 
     rt = r0 + n
@@ -1136,7 +1145,7 @@ def build_by_etf(ws, L, years):
         Lc = get_column_letter(col)
         put(ws, rt, col, "=SUM({L}{a}:{L}{b})".format(L=Lc, a=r0, b=rt - 1),
             F_TOTAL, None, f, border=B_ALL)
-    put(ws, rt, 9, '=IF(E{rt}=0,"",H{rt}/E{rt})'.format(rt=rt), F_TOTAL, None, FMT_PCT_PL, border=B_ALL)
+    put(ws, rt, 9, '=IF(C{rt}+D{rt}=0,"",H{rt}/(C{rt}+D{rt}))'.format(rt=rt), F_TOTAL, None, FMT_PCT_PL, border=B_ALL)
     colour_pl(ws, "H{a}:I{b}".format(a=r0, b=rt))
 
     put(ws, rt + 2, 1, S["etf_value_note"], F_NOTE, align=A_LW)
@@ -1198,9 +1207,12 @@ def build_by_etf(ws, L, years):
         put(ws, r, 4, '=IF($A{r}="","",SUMIFS({INV}!$J${a}:$J${b},{INV}!$E${a}:$E${b},$A{r},'
             '{INV}!$B${a}:$B${b},{sel}))'.format(INV=INV, a=a, b=b, r=r, sel=ref_year),
             F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 5, '=IF($A{r}="","",IF(D{r}=0,"",D{r}-C{r}))'.format(r=r),
+        put(ws, r, 5, '=IF($A{r}="","",IF(COUNTIFS({INV}!$E${a}:$E${b},$A{r},{INV}!$B${a}:$B${b},{sel},'
+            '{INV}!$J${a}:$J${b},">-1E+99")=0,"",D{r}-C{r}))'.format(INV=INV, a=a, b=b, r=r, sel=ref_year),
             F_CALC, None, FMT_EUR_PL, border=B_ALL)
-        put(ws, r, 6, '=IF(OR($A{r}="",C{r}=0,D{r}=0),"",(D{r}-C{r})/C{r})'.format(r=r),
+        put(ws, r, 6, '=IF(OR($A{r}="",E{r}=""),"",IFERROR(E{r}/SUMIFS({INV}!$H${a}:$H${b},'
+            '{INV}!$E${a}:$E${b},$A{r},{INV}!$B${a}:$B${b},{sel},{INV}!$H${a}:$H${b},">0"),""))'.format(
+                INV=INV, a=a, b=b, r=r, sel=ref_year),
             F_CALC, None, FMT_PCT_PL, border=B_ALL)
     dt = d0 + nd
     put(ws, dt, 1, S["total"], F_TOTAL, align=A_L, border=B_ALL)
@@ -1208,7 +1220,8 @@ def build_by_etf(ws, L, years):
         Lc = get_column_letter(col)
         put(ws, dt, col, "=SUM({L}{a}:{L}{b})".format(L=Lc, a=d0, b=dt - 1),
             F_TOTAL, None, f, border=B_ALL)
-    put(ws, dt, 6, '=IF(C{dt}=0,"",(D{dt}-C{dt})/C{dt})'.format(dt=dt),
+    put(ws, dt, 6, '=IFERROR(E{dt}/SUMIFS({INV}!$H${a}:$H${b},{INV}!$B${a}:$B${b},{sel},'
+        '{INV}!$H${a}:$H${b},">0"),"")'.format(INV=INV, a=a, b=b, dt=dt, sel=ref_year),
         F_TOTAL, None, FMT_PCT_PL, border=B_ALL)
     colour_pl(ws, "E{a}:F{b}".format(a=d0, b=dt))
 
@@ -1242,7 +1255,9 @@ def build_by_etf(ws, L, years):
         put(ws, r, 3, '=SUMIFS({INV}!$H${a}:$H${b},{INV}!$B${a}:$B${b},{sel},'
             '{INV}!$C${a}:$C${b},"{mn}",{INV}!$D${a}:$D${b},"{sb}")'.format(
                 INV=INV, a=a, b=b, sel=ref_year, mn=mn, sb=sb), F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 4, "=B{r}+C{r}".format(r=r), F_CALC, None, FMT_EUR, border=B_ALL)
+        put(ws, r, 4, '=SUMIFS({INV}!$H${a}:$H${b},{INV}!$B${a}:$B${b},{sel},'
+            '{INV}!$C${a}:$C${b},"{mn}")'.format(INV=INV, a=a, b=b, sel=ref_year, mn=mn),
+            F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 5, '=SUMIFS({INV}!$J${a}:$J${b},{INV}!$B${a}:$B${b},{sel},'
             '{INV}!$C${a}:$C${b},"{mn}")'.format(INV=INV, a=a, b=b, sel=ref_year, mn=mn),
             F_CALC, None, FMT_EUR, border=B_ALL)
@@ -1281,6 +1296,11 @@ def build_dashboard(ws, L, entries):
     Jsav = "{INV}!J{r}".format(INV=INV, r=tot + 1)
     Jsav_val = "{INV}!J{r}".format(INV=INV, r=tot + 2)
 
+    paid = "({Hb}+{Js})".format(Hb=Hbuy, Js=Jsav)      # money put in
+    no_price = "COUNT({INV}!J{a}:J{b})=0".format(INV=INV, a=L["first"], b=L["last"])
+    gain = '=IF({np},"",{J}-{H})'.format(np=no_price, J=J, H=H)
+    gain_pct = '=IF(OR({np},{p}=0),"",({J}-{H})/{p})'.format(np=no_price, J=J, H=H, p=paid)
+
     put(ws, 2, 2, S["db_title"], F_TITLE_XL, align=A_L)
     ws.merge_cells("B2:O2")
 
@@ -1291,8 +1311,8 @@ def build_dashboard(ws, L, entries):
         (S["db_cards"][2], "=" + H, FMT_EUR),
         (S["db_cards"][3], "=" + Kf, FMT_EUR),
         (S["db_cards"][4], "=" + J, FMT_EUR),
-        (S["db_cards"][5], '=IF(OR({H}=0,{J}=0),"",{J}-{H})'.format(H=H, J=J), FMT_EUR_PL),
-        (S["db_cards"][6], '=IF(OR({H}=0,{J}=0),"",({J}-{H})/{H})'.format(H=H, J=J), FMT_PCT_PL),
+        (S["db_cards"][5], gain, FMT_EUR_PL),
+        (S["db_cards"][6], gain_pct, FMT_PCT_PL),
     ]
     for i, (title, formula, fmt) in enumerate(cards):
         c = 2 + i * 2
@@ -1314,10 +1334,7 @@ def build_dashboard(ws, L, entries):
         ws.merge_cells("{a}8:{b}8".format(a=Lc, b=Lc2))
 
     rows_perf = [
-        (S["db_perf_tr"], "=" + H,
-         '=IF({J}=0,"",{J}-{H})'.format(J=J, H=H),
-         '=IF(OR({J}=0,{H}=0),"",({J}-{H})/{H})'.format(J=J, H=H),
-         S["db_perf_tr_m"], FILL_GOLD),
+        (S["db_perf_tr"], "=" + H, gain, gain_pct, S["db_perf_tr_m"], FILL_GOLD),
         (S["db_perf_sav"], "—",
          '=IF({Jv}=0,"",{Jv})'.format(Jv=Jsav_val),
          '=IF(OR({Jv}=0,{Js}=0),"",({Jv}-{Js})/{Js})'.format(Jv=Jsav_val, Js=Jsav),
@@ -1363,7 +1380,9 @@ def build_dashboard(ws, L, entries):
         put(ws, r, 4, '=SUMIFS({INV}!$H${a}:$H${b},{INV}!$B${a}:$B${b},{y},'
             '{INV}!$C${a}:$C${b},"{mn}",{INV}!$D${a}:$D${b},"{sb}")'.format(
                 INV=INV, a=a, b=b, y=y, mn=mn, sb=sb), F_CALC, None, FMT_EUR, border=B_ALL)
-        put(ws, r, 5, "=C{r}+D{r}".format(r=r), F_CALC, None, FMT_EUR, border=B_ALL)
+        put(ws, r, 5, '=SUMIFS({INV}!$H${a}:$H${b},{INV}!$B${a}:$B${b},{y},'
+            '{INV}!$C${a}:$C${b},"{mn}")'.format(INV=INV, a=a, b=b, y=y, mn=mn),
+            F_CALC, None, FMT_EUR, border=B_ALL)
         if i == 0:
             put(ws, r, 6, "=E{r}".format(r=r), F_CALC, None, FMT_EUR, border=B_ALL)
         else:
@@ -1376,20 +1395,19 @@ def build_dashboard(ws, L, entries):
         else:
             put(ws, r, 7, values[i], F_CALC, None, FMT_EUR, border=B_ALL)
         put(ws, r, 8, "=G{r}-F{r}".format(r=r), F_CALC, None, FMT_EUR_PL, border=B_ALL)
-        put(ws, r, 9, '=IF(F{r}=0,"",(G{r}-F{r})/F{r})'.format(r=r),
+        put(ws, r, 9, '=IFERROR(H{r}/SUM(C${r0}:D{r}),"")'.format(r=r, r0=r0),
             F_CALC, None, FMT_PCT_PL, border=B_ALL)
 
     rt = r0 + len(months)
     put(ws, rt, 2, S["total"], F_TOTAL, align=A_CV, border=B_ALL)
-    for col in (3, 4):
+    for col in (3, 4, 5):
         Lc = get_column_letter(col)
         put(ws, rt, col, "=SUM({L}{a}:{L}{b})".format(L=Lc, a=r0, b=rt - 1),
             F_TOTAL, None, FMT_EUR, border=B_ALL)
-    put(ws, rt, 5, "=C{rt}+D{rt}".format(rt=rt), F_TOTAL, None, FMT_EUR, border=B_ALL)
     put(ws, rt, 6, "=F{p}".format(p=rt - 1), F_TOTAL, None, FMT_EUR, border=B_ALL)   # final cumulative cost
     put(ws, rt, 7, "=G{p}".format(p=rt - 1), F_TOTAL, None, FMT_EUR, border=B_ALL)   # final value
     put(ws, rt, 8, "=G{rt}-F{rt}".format(rt=rt), F_TOTAL, None, FMT_EUR_PL, border=B_ALL)
-    put(ws, rt, 9, '=IF(F{rt}=0,"",(G{rt}-F{rt})/F{rt})'.format(rt=rt),
+    put(ws, rt, 9, '=IFERROR(H{rt}/(C{rt}+D{rt}),"")'.format(rt=rt),
         F_TOTAL, None, FMT_PCT_PL, border=B_ALL)
     colour_pl(ws, "H{a}:H{b}".format(a=r0, b=rt))
 
