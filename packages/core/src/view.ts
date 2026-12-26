@@ -132,11 +132,32 @@ export interface SourceMonth {
   total: number;
 }
 
+/** One ETF bought with the holder's usual buys, and what it receives each month. */
+export interface RegularEtf {
+  isin: string;
+  name: string;
+  value: number;      // usual buys still held (sales deducted), at today's price
+  monthly: number[];  // aligned with `Sources.monthly`
+}
+
 export interface Sources {
   regular: SourceStats;   // the holder's usual buys (plans and manual orders)
   roundup: SourceStats;   // spare change on card payments: the holder's money too
   saveback: SourceStats;  // offered by Trade Republic
   monthly: SourceMonth[];
+  regularByEtf: RegularEtf[];
+}
+
+/** ETF performance over one calendar year (or the part of it the export covers). */
+export interface YearPerf {
+  year: number;
+  fromMonth: number;
+  toMonth: number;
+  startValue: number;
+  invested: number;    // buys + saveback - sales
+  endValue: number;
+  gain: number;        // what the market added: endValue - startValue - invested
+  pct: number | null;  // gain / money at work (Modified Dietz); null if undefined
 }
 
 export interface View {
@@ -154,6 +175,7 @@ export interface View {
   allocation: { isin: string; name: string; value: number; pct: number }[];
   sources: Sources;
   series: SeriesPoint[];
+  annual: YearPerf[];
   stocks: StockRow[];
   realisedTotal: number;
   tax: Model["tax"];
@@ -179,7 +201,15 @@ function computeSources(model: Model, px: Record<string, number>): Sources {
   const monthly: SourceMonth[] = model.monthly_value.map((m) => (
     { year: m.year, month: m.month, regular: 0, roundup: 0, saveback: 0, total: 0 }));
   const monthOf = new Map(monthly.map((m) => [m.year * 12 + m.month, m]));
+  const byEtf = new Map<string, RegularEtf>();
   for (const e of model.etf_journal) {
+    const usual = e.kind === "buy" && e.comment !== "card_roundup";
+    if (usual || e.kind === "sell") {
+      let r = byEtf.get(e.isin);
+      if (!r) byEtf.set(e.isin, (r = { isin: e.isin, name: e.name, value: 0, monthly: monthly.map(() => 0) }));
+      r.value += n(e.shares) * (px[e.isin] ?? 0);
+      if (usual) r.monthly[monthly.indexOf(monthOf.get(+e.date.slice(0, 4) * 12 + +e.date.slice(5, 7))!)] += n(e.total);
+    }
     if (e.kind === "sell") continue;
     const src = e.kind === "saveback" ? "saveback" : e.comment === "card_roundup" ? "roundup" : "regular";
     const total = n(e.total);
@@ -193,7 +223,40 @@ function computeSources(model: Model, px: Record<string, number>): Sources {
     s.gain = s.value - s.invested;
     s.gainPct = s.invested ? s.gain / s.invested : 0;
   }
-  return { ...out, monthly };
+  const regularByEtf = [...byEtf.values()].map((r) => ({ ...r, value: Math.max(0, r.value) }));
+  return { ...out, monthly, regularByEtf };
+}
+
+/**
+ * Gain and return of each calendar year. A payment only counts for the part of
+ * the year it was invested (Modified Dietz), so money added in December does not
+ * dilute the year. Partial years are not annualised.
+ */
+function computeAnnual(model: Model, series: SeriesPoint[]): YearPerf[] {
+  const journal = model.etf_journal;
+  if (!journal.length) return [];
+  const dates = journal.map((e) => e.date.slice(0, 10)).sort();
+  const day = (d: string) => Date.parse(d) / 86_400_000;
+  const years = [...new Set(series.map((p) => p.year))];
+  let startValue = 0;
+  return years.map((year, i) => {
+    const points = series.filter((p) => p.year === year);
+    const from = day(i === 0 ? dates[0] : `${year - 1}-12-31`);
+    const to = day(i === years.length - 1 ? dates[dates.length - 1] : `${year}-12-31`);
+    let invested = 0, atWork = startValue;
+    for (const e of journal) {
+      if (+e.date.slice(0, 4) !== year) continue;
+      const total = n(e.total);
+      invested += total;
+      atWork += total * (to > from ? (to - day(e.date.slice(0, 10))) / (to - from) : 1);
+    }
+    const endValue = points[points.length - 1].value;
+    const gain = endValue - startValue - invested;
+    const row = { year, fromMonth: points[0].month, toMonth: points[points.length - 1].month,
+                  startValue, invested, endValue, gain, pct: atWork > 0 ? gain / atWork : null };
+    startValue = endValue;
+    return row;
+  });
 }
 
 export function computeView(model: Model, prices?: Record<string, number>): View {
@@ -247,6 +310,8 @@ export function computeView(model: Model, prices?: Record<string, number>): View
     cost: n(m.cumulative_cost),
     value: i === lastIdx ? currentValue : n(m.portfolio_value),
   }));
+
+  const annual = computeAnnual(model, series);
 
   const stocks: StockRow[] = model.stock_positions.map((s) => {
     const price = px[s.isin] ?? 0;
@@ -401,7 +466,7 @@ export function computeView(model: Model, prices?: Record<string, number>): View
   return {
     kpis: { contributions, savebackReceived, totalCost, fees, currentValue,
             gain, gainPct, savebackContribution },
-    etfs, allocation, sources, series, stocks, realisedTotal,
+    etfs, allocation, sources, series, annual, stocks, realisedTotal,
     tax: model.tax, prices: px, pricesAreFallback, years, byYear, byAsset,
   };
 }

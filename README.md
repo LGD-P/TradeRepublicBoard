@@ -36,7 +36,12 @@ For development instead: `cd packages/web && npm install && npm run dev` (Node 2
   performance, saveback and round-up worth), a value-vs-cost chart, an allocation
   donut, movers and a holdings table.
 - **Round-up & saveback** (Performance page) — what each one brought in, its share
-  of every month's investment, and an adjustable compound-interest illustration.
+  of every month's investment.
+- **Performance per year** — gain in € and return in % for each calendar year,
+  counting each payment only from the day it was made.
+- **Compound-interest simulator** — pick any number of years, change the monthly
+  amount, the split between ETFs or the assumed return, and compare with your
+  current pace. An illustration, not a forecast.
 - **Click any holding → its own page** — a value-over-time chart for *that* line
   and its investment history, year by year and month by month.
 - **Per-year monthly recap** with **expandable rows**: open a month to see each

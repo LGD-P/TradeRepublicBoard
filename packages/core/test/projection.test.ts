@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { monthlyPace, projectCompound } from "../src/projection.js";
+import { currentPlan, monthlyPace, projectCompound, scaleTo } from "../src/projection.js";
+import type { Sources } from "../src/view.js";
 
 const month = (m: number, roundup: number) =>
   ({ year: 2025, month: m, regular: 50, roundup, saveback: 0, total: 50 + roundup });
@@ -40,5 +41,30 @@ describe("monthlyPace", () => {
     expect(monthlyPace([month(1, 8)], "roundup")).toBe(8);
     expect(monthlyPace([month(1, 0)], "roundup")).toBe(0);
     expect(monthlyPace([], "roundup")).toBe(0);
+  });
+});
+
+describe("currentPlan", () => {
+  const stats = (value: number) => ({ invested: value, value, gain: 0, gainPct: 0 });
+  const etf = (isin: string, value: number, monthly: number[]) => ({ isin, name: `ETF ${isin}`, value, monthly });
+
+  it("lists each ETF and extra source with its value and pace", () => {
+    const sources: Sources = {
+      regular: stats(300), roundup: stats(30), saveback: stats(0),
+      monthly: [month(1, 10), month(2, 20), month(3, 1)],
+      regularByEtf: [etf("A", 100, [10, 10, 0]), etf("B", 200, [40, 40, 50]), etf("SOLD", 0, [0, 0, 0])],
+    };
+    const plan = currentPlan(sources);
+    expect(plan.map((l) => [l.key, l.start, l.monthly])).toEqual([["B", 200, 40], ["A", 100, 10], ["roundup", 30, 15]]);
+    // the ETF lines add up to the regular pace
+    expect(plan[0].monthly + plan[1].monthly).toBe(monthlyPace(sources.monthly, "regular"));
+  });
+});
+
+describe("scaleTo", () => {
+  it("keeps the proportions, or splits equally when starting from zero", () => {
+    expect(scaleTo([60, 40], 250)).toEqual([150, 100]);
+    expect(scaleTo([0, 0], 100)).toEqual([50, 50]);
+    expect(scaleTo([], 100)).toEqual([]);
   });
 });

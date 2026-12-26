@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { parseCsv } from "../src/csv.js";
-import { computeModel } from "../src/model.js";
+import { computeModel, type Model } from "../src/model.js";
 import { computeView } from "../src/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,5 +72,69 @@ describe("computeView (fallback = last transaction prices)", () => {
     expect(v.pricesAreFallback).toBe(false);
     expect(v.etfs[0].price).toBe(200);
     expect(v.etfs[0].value).toBeCloseTo(v.etfs[0].shares * 200, 6);
+  });
+});
+
+describe("annual performance", () => {
+  type Move = [date: string, kind: "buy" | "saveback" | "sell", shares: number, price: number];
+  /** One-ETF model: each month's value uses the last price seen, like computeModel. */
+  function model(moves: Move[]): Model {
+    const etf_journal = moves.map(([date, kind, shares, price]) => ({
+      date, kind, isin: "X", name: "ETF X", price: String(price), shares: String(shares),
+      total: String(shares * price), fee: "0", comment: "" }));
+    const ym = (d: string) => +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1;
+    const monthly_value = [];
+    for (let k = ym(moves[0][0]); k <= ym(moves[moves.length - 1][0]); k++) {
+      const seen = moves.filter((m) => ym(m[0]) <= k);
+      const held = seen.reduce((s, m) => s + m[2], 0);
+      monthly_value.push({ year: Math.floor(k / 12), month: (k % 12) + 1, buys: null, saveback: null,
+        cost_of_month: null, cumulative_cost: "0", portfolio_value: String(held * seen[seen.length - 1][3]) });
+    }
+    return { etf_journal, stock_trades: [], stock_positions: [], instruments: [], monthly_value, tax: [] } as unknown as Model;
+  }
+
+  it("gives each calendar year its own gain and return", () => {
+    const [a, b] = computeView(model([
+      ["2024-01-01", "buy", 10, 100],    // 1000 in, worth 1200 at the end of 2024
+      ["2024-12-31", "saveback", 1, 120],
+      ["2025-12-31", "buy", 1, 132],     // 11 x 120 = 1320 grows to 1452
+    ])).annual;
+    expect([a.year, a.fromMonth, a.toMonth, a.startValue, a.invested, a.endValue]).toEqual([2024, 1, 12, 0, 1120, 1320]);
+    expect(a.gain).toBeCloseTo(200, 6);
+    expect(a.pct).toBeCloseTo(0.2, 6);   // the December saveback had no time to work
+    expect(b.startValue).toBeCloseTo(1320, 6);
+    expect(b.gain).toBeCloseTo(132, 6);
+    expect(b.pct).toBeCloseTo(0.1, 6);
+  });
+
+  it("weighs a payment by the time it was invested", () => {
+    const [a] = computeView(model([["2025-01-01", "buy", 10, 100], ["2025-07-02", "buy", 10, 100], ["2025-12-31", "buy", 1, 110]])).annual;
+    expect(a.gain).toBeCloseTo(200, 6);
+    expect(a.pct).toBeCloseTo(200 / 1500, 3);  // 1000 all year + 1000 for half of it
+  });
+
+  it("does not take a sale for a loss", () => {
+    const [a, b] = computeView(model([["2024-06-01", "buy", 10, 100], ["2025-06-01", "sell", -5, 120]])).annual;
+    expect(a.gain).toBeCloseTo(0, 6);
+    expect(b.invested).toBeCloseTo(-600, 6);
+    expect(b.gain).toBeCloseTo(200, 6);
+  });
+
+  it("adds up to the overall gain, and copes with one day of data or none", () => {
+    for (const name of ["basic_dca", "roundup_savings_plan", "rounding"]) {
+      const v = view(name);
+      expect(v.annual.reduce((s, y) => s + y.gain, 0)).toBeCloseTo(v.kpis.gain, 6);
+    }
+    expect(view("single_buy").annual[0].pct).toBeCloseTo(view("single_buy").kpis.gainPct, 6);
+    expect(view("empty").annual).toEqual([]);
+  });
+});
+
+describe("usual buys per ETF", () => {
+  it("adds up to the regular source", () => {
+    const s = view("basic_dca").sources;
+    expect(s.regularByEtf.reduce((a, e) => a + e.value, 0)).toBeCloseTo(s.regular.value, 6);
+    s.monthly.forEach((m, i) =>
+      expect(s.regularByEtf.reduce((a, e) => a + e.monthly[i], 0)).toBeCloseTo(m.regular, 6));
   });
 });

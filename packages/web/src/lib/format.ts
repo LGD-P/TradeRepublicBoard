@@ -49,9 +49,12 @@ const MONTHS = {
   fr: ["Janv", "Févr", "Mars", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"],
 };
 
+export function monthName(month: number): string {
+  return MONTHS[current.current === "fr" ? "fr" : "en"][month - 1];
+}
+
 export function monthLabel(year: number, month: number): string {
-  const l = current.current === "fr" ? "fr" : "en";
-  return `${MONTHS[l][month - 1]} ${year}`;
+  return `${monthName(month)} ${year}`;
 }
 
 export function toneClass(v: number): string {
