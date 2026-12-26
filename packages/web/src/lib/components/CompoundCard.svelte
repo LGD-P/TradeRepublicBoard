@@ -40,6 +40,7 @@
   });
   const diff = $derived(all.total - sum((r) => r.before));
   const changed = $derived(Object.keys(amounts).length + Object.keys(rates).length > 0);
+  const yearsUnit = $derived($t(years === 1 ? "ci_after_year" : "ci_after_years"));
   const gainToday = $derived(sources.roundup.gain + sources.saveback.gain);
   const parts = $derived([
     { key: "paid", label: $t("ci_paid"), v: all.paid },
@@ -79,7 +80,7 @@
             <button class="seg-btn {years === y ? 'is-on' : ''}" type="button" aria-pressed={years === y} onclick={() => (years = y)}>{y}</button>
           {/each}
         </div>
-        <NumField value={years} min={1} max={60} decimals={0} label={$t("ci_custom")} unit={$t("ci_after_years")} onset={(v) => (years = v)} />
+        <NumField value={years} min={1} max={60} decimals={0} label={$t("ci_custom")} unit={yearsUnit} onset={(v) => (years = v)} />
       </div>
     </div>
     {#if etfs.length}
@@ -96,8 +97,7 @@
   </div>
 
   <div class="src-value num">{eur(all.total)}</div>
-  <p class="card-sub">{$t("ci_after")} {years} {$t("ci_after_years")}{#if extras.length && etfs.length}
-    · {$t("ci_extra")} <b class="num">{eur(sum((r) => r.p.total, extras))}</b>{/if}</p>
+  <p class="card-sub">{$t("ci_after")} {years} {yearsUnit}{#if extras.length && etfs.length}{" · "}{$t("ci_extra")} <b class="num">{eur(sum((r) => r.p.total, extras))}</b>{/if}</p>
   {#if changed}
     <p class="ci-diff">
       {#if Math.abs(diff) >= 0.005}<span><b class="num {toneClass(diff)}">{eurSigned(diff)}</b> {$t("ci_vs_pace")}</span>{/if}

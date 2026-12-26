@@ -40,6 +40,11 @@ export function share(v: number): string {
   }).format(v);
 }
 
+/** Number for an input field: localised decimal sign, no grouping, no padding. */
+export function plain(v: number, decimals: number): string {
+  return new Intl.NumberFormat(loc(), { maximumFractionDigits: decimals, useGrouping: false }).format(v);
+}
+
 export function shares(v: number): string {
   return new Intl.NumberFormat(loc(), { maximumFractionDigits: 4 }).format(v);
 }
