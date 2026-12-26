@@ -1,5 +1,5 @@
 export { computeModel } from "./model.js";
-export { parseCsv } from "./csv.js";
+export { missingColumns, parseCsv } from "./csv.js";
 export { computeView, lastTransactionPrices } from "./view.js";
 export { currentPlan, monthlyPace, projectCompound, scaleTo } from "./projection.js";
 export type { PlanLine, Projection } from "./projection.js";

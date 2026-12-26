@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { parseCsv } from "../src/csv.js";
+import { missingColumns, parseCsv } from "../src/csv.js";
 import { computeModel, type Model } from "../src/model.js";
 import { computeView } from "../src/view.js";
 
@@ -121,7 +121,7 @@ describe("annual performance", () => {
   });
 
   it("adds up to the overall gain, and copes with one day of data or none", () => {
-    for (const name of ["basic_dca", "roundup_savings_plan", "rounding"]) {
+    for (const name of ["basic_dca", "roundup_savings_plan", "rounding", "etf_sell"]) {
       const v = view(name);
       expect(v.annual.reduce((s, y) => s + y.gain, 0)).toBeCloseTo(v.kpis.gain, 6);
     }
@@ -136,5 +136,46 @@ describe("usual buys per ETF", () => {
     expect(s.regularByEtf.reduce((a, e) => a + e.value, 0)).toBeCloseTo(s.regular.value, 6);
     s.monthly.forEach((m, i) =>
       expect(s.regularByEtf.reduce((a, e) => a + e.monthly[i], 0)).toBeCloseTo(m.regular, 6));
+  });
+});
+
+describe("ETF sales", () => {
+  // World: 10 bought at 100, 5 sold at 120 (now 120). S&P: 1 bought at 500, sold at 550.
+  const v = view("etf_sell");
+  const [world, sp] = ["IE00B4L5Y983", "IE00B5BMR087"];
+
+  it("keeps the money taken out in the overall gain", () => {
+    expect(v.kpis.currentValue).toBeCloseTo(600, 6);
+    expect(v.kpis.totalCost).toBeCloseTo(350, 6);      // 1500 in - 1150 out
+    expect(v.kpis.gain).toBeCloseTo(250, 6);           // 200 on World + 50 on S&P
+    expect(v.kpis.gainPct).toBeCloseTo(250 / 1500, 6);
+  });
+
+  it("does the same per ETF, even once fully sold", () => {
+    const of = (isin: string) => v.etfs.find((e) => e.isin === isin)!;
+    expect([of(world).gain, of(world).gainPct]).toEqual([200, 0.2]);
+    expect([of(sp).value, of(sp).gain, of(sp).gainPct]).toEqual([0, 50, 0.1]);
+    expect(v.byAsset[world].avgCost).toBeCloseTo(100, 6);
+  });
+
+  it("agrees between the chart, the years and the total", () => {
+    const last = v.series[v.series.length - 1];
+    expect(last.value - last.cost).toBeCloseTo(250, 6);
+    expect(v.series[0].cost).toBeCloseTo(1500, 6);
+    const years = Object.values(v.byYear);
+    expect(years.flatMap((y) => y.etfs).reduce((s, e) => s + e.gain, 0)).toBeCloseTo(250, 6);
+    expect(years.flatMap((y) => y.monthly).reduce((s, m) => s + m.gain, 0)).toBeCloseTo(250, 6);
+    expect(v.byAsset[world].years.reduce((s, y) => s + y.gain, 0)).toBeCloseTo(200, 6);
+  });
+});
+
+describe("missingColumns", () => {
+  it("accepts an export, with or without BOM, and names what a stranger file lacks", () => {
+    const csv = readFileSync(join(FIX, "cases", "single_buy.csv"), "utf-8");
+    expect(missingColumns(csv)).toEqual([]);
+    expect(missingColumns("\ufeff" + csv.replace(/\r?\n/g, "\r\n"))).toEqual([]);
+    expect(missingColumns(csv.replace("price", "cours"))).toEqual(["price"]);
+    expect(missingColumns("<!doctype html>\n<html>")).toHaveLength(10);
+    expect(missingColumns("")).toHaveLength(10);
   });
 });

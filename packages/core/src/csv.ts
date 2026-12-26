@@ -7,7 +7,7 @@
  */
 export type Row = Record<string, string>;
 
-export function parseCsv(text: string): Row[] {
+function parseRecords(text: string): string[][] {
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // strip BOM
   const rows: string[][] = [];
   let field = "";
@@ -52,7 +52,21 @@ export function parseCsv(text: string): Row[] {
     row.push(field);
     rows.push(row);
   }
+  return rows;
+}
 
+/** Columns the tool relies on; same list as `REQUIRED_COLUMNS` in tr_board.py. */
+const REQUIRED_COLUMNS = ["date", "category", "type", "asset_class", "name", "symbol",
+  "shares", "price", "amount", "fee"];
+
+/** Which required columns an untrusted file lacks (all of them if it is not a CSV). */
+export function missingColumns(text: string): string[] {
+  const header = parseRecords(text.split("\n", 1)[0])[0] ?? [];
+  return REQUIRED_COLUMNS.filter((c) => !header.includes(c));
+}
+
+export function parseCsv(text: string): Row[] {
+  const rows = parseRecords(text);
   if (rows.length === 0) return [];
   const header = rows[0];
   return rows.slice(1).map((r) => {

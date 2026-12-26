@@ -6,7 +6,7 @@
 
   import { lang, setLang, t } from "$lib/i18n";
   import { NAV } from "$lib/nav";
-  import { autoRefresh, clearData, errorMsg, loadCsvText, loadSample, refreshedAt, refreshing, refreshPrices, restore, usingSample, view } from "$lib/state";
+  import { autoRefresh, clearData, importError, loadCsvText, loadSample, refreshedAt, refreshing, refreshPrices, restore, usingSample, view } from "$lib/state";
   import { applyTheme, theme, toggleTheme } from "$lib/theme";
   import { exportXlsx } from "$lib/xlsx";
 
@@ -80,8 +80,10 @@
     loadCsvText(await f.text(), false);
   }
   function onInput(e: Event) {
-    const f = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
     if (f) handleFile(f);
+    input.value = ""; // so that picking the same file again, once fixed, works
   }
   function onDrop(e: DragEvent) {
     e.preventDefault();
@@ -100,6 +102,16 @@
   const titleKey = $derived(NAV.find((n) => n.href === activeHref)?.key ?? "nav_overview");
   const printDate = $derived(new Date().toLocaleDateString($lang === "fr" ? "fr-FR" : "en-GB"));
 </script>
+
+{#snippet importFailure()}
+  {#if $importError}
+    {@const err = $importError}
+    <p class="import-err" role="alert">
+      <span>{$t(err.key)}{#if err.missing.length}{" "}{$t("err_missing")} {err.missing.join(", ")}.{/if}</span>
+      <button class="chip-x" type="button" onclick={() => importError.set(null)} aria-label={$t("err_close")}>✕</button>
+    </p>
+  {/if}
+{/snippet}
 
 {#if $view}
   <div class="app {privacy ? 'is-private' : ''}">
@@ -147,6 +159,7 @@
           <span class="ph-title">{$t(titleKey)}</span>
           <span class="ph-date">{printDate}</span>
         </div>
+        {@render importFailure()}
         {@render children()}
         <footer class="app-foot">
           <span>{$t("foot_oss")}</span>
@@ -174,7 +187,7 @@
         <input type="file" accept=".csv" onchange={onInput} hidden />
       </label>
       <button class="link-btn" type="button" onclick={loadSample}>{$t("e_try")}</button>
-      {#if $errorMsg}<p class="loss" style="margin-top:14px">{$errorMsg}</p>{/if}
+      {@render importFailure()}
     </div>
   </div>
 {/if}

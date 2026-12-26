@@ -1,0 +1,5 @@
+datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code
+2024-06-03T08:00:00Z,2024-06-03,DEFAULT,TRADING,BUY,FUND,iShares Core MSCI World USD (Acc),IE00B4L5Y983,10.0000000000,100.0000,-1000.00,,,EUR,,,,,fx-000001,,,,
+2024-06-03T08:00:00Z,2024-06-03,DEFAULT,TRADING,BUY,FUND,iShares Core S&P 500 USD (Acc),IE00B5BMR087,1.0000000000,500.0000,-500.00,,,EUR,,,,,fx-000002,,,,
+2025-02-03T08:00:00Z,2025-02-03,DEFAULT,TRADING,SELL,FUND,iShares Core MSCI World USD (Acc),IE00B4L5Y983,-5.0000000000,120.0000,600.00,,,EUR,,,,,fx-000003,,,,
+2025-03-03T08:00:00Z,2025-03-03,DEFAULT,TRADING,SELL,FUND,iShares Core S&P 500 USD (Acc),IE00B5BMR087,-1.0000000000,550.0000,550.00,,,EUR,,,,,fx-000004,,,,
