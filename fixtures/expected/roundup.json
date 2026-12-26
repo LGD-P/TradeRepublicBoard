@@ -31,7 +31,7 @@
     },
     {
       "date": "2025-03-20",
-      "kind": "saveback",
+      "kind": "buy",
       "isin": "IE00B4L5Y983",
       "name": "iShares Core MSCI World USD (Acc)",
       "price": "100.0000",
@@ -47,8 +47,8 @@
     {
       "year": 2025,
       "month": 3,
-      "buys": "100.00",
-      "saveback": "5.73",
+      "buys": "100.73",
+      "saveback": "5.00",
       "cost_of_month": "105.73",
       "cumulative_cost": "105.73",
       "portfolio_value": "105.73"
