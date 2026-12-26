@@ -647,13 +647,47 @@ def is_roundup(benefit_type):
     return "SPARE" in benefit_type or "ROUND" in benefit_type
 
 
+def find_roundups(rows, buys, used):
+    """Indexes of the buys that are card round-ups (spare change).
+
+    Trade Republic exports them as plain "Savings plan execution" buys, with no
+    dedicated type, so they are recognised by their shape: with card payments in
+    the export, one instrument receives several plan executions of irregular,
+    non-whole amounts. An amount seen 3+ times is a regular plan. A whole-euro
+    amount only counts right after another round-up, and never above the largest.
+    """
+    if not any(r["type"].startswith("CARD_TRANSACTION") for r in rows):
+        return set()
+    by_isin = defaultdict(list)                    # isin -> [(buy index, cents, date)]
+    for i, b in enumerate(buys):
+        if not used[i] and (b.get("description") or "").strip().lower().startswith(
+                "savings plan execution"):
+            by_isin[b["symbol"]].append((i, round(abs(num(b["amount"]) or 0) * 100),
+                                         datetime.strptime(b["date"], "%Y-%m-%d")))
+    found = set()
+    for plan in by_isin.values():
+        seen = defaultdict(int)
+        for _, cents, _ in plan:
+            seen[cents] += 1
+        odd = [p for p in plan if p[1] % 100 and seen[p[1]] < 3]
+        if len({cents for _, cents, _ in odd}) < 2:
+            continue
+        found.update(i for i, _, _ in odd)
+        largest = max(cents for _, cents, _ in odd)
+        for i, cents, d in plan:
+            if cents % 100 == 0 and seen[cents] < 3 and cents <= largest and any(
+                    0 <= (d - o[2]).days <= 10 for o in odd):
+                found.add(i)
+    return found
+
+
 def build_etf_journal(rows):
     """Ordered ETF journal entries (Buy / Saveback / Sell).
 
-    A benefit credit (saveback or round-up: any BENEFITS_* type) reinvested by a
-    buy of the same amount tags that buy as a "Saveback" (matching by amount +
-    closest date). Matching on any BENEFITS_* is safe -- a credit with no
-    reinvesting buy is simply ignored -- and future-proofs round-up handling.
+    A saveback credit (BENEFITS_*) reinvested by a buy of the same amount tags
+    that buy as a "Saveback" (matching by amount + closest date); a credit with
+    no reinvesting buy is simply ignored. Round-ups stay "Buy" entries -- it is
+    the holder's own money -- and are only flagged through `is_roundup`.
     """
     fund = [r for r in rows if is_trade(r) and r["asset_class"] == "FUND"]
     buys = [r for r in fund if direction(r) == "BUY"]
@@ -677,13 +711,12 @@ def build_etf_journal(rows):
             used[best] = True
             benefit_of[best] = cr["type"]
 
+    roundups = find_roundups(rows, buys, used)
     entries = []
     for i, b in enumerate(buys):
-        benefit = i in benefit_of
-        roundup = benefit and is_roundup(benefit_of[i])
-        comment = None
-        if benefit:
-            comment = S["roundup_card"] if roundup else S["saveback_card"]
+        roundup = i in roundups or (i in benefit_of and is_roundup(benefit_of[i]))
+        benefit = i in benefit_of and not roundup
+        comment = S["roundup_card"] if roundup else S["saveback_card"] if benefit else None
         entries.append(dict(
             date=datetime.strptime(b["date"], "%Y-%m-%d"),
             kind="saveback" if benefit else "buy", is_roundup=roundup,
@@ -808,8 +841,10 @@ def _q(x, places):
 
 
 def _comment_code(e):
+    if e.get("is_roundup"):
+        return "card_roundup"
     if e["kind"] == "saveback":
-        return "card_roundup" if e.get("is_roundup") else "card_saveback"
+        return "card_saveback"
     if e["kind"] == "sell":
         return "sell"
     return None
