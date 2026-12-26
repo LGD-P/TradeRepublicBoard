@@ -114,6 +114,31 @@ export interface AssetDetail {
   years: AssetYearRow[];
 }
 
+/** What one source of money bought, valued as if every share had been kept. */
+export interface SourceStats {
+  invested: number;
+  value: number;
+  gain: number;
+  gainPct: number;
+}
+
+/** One month of ETF investment, split by where the money came from. */
+export interface SourceMonth {
+  year: number;
+  month: number;
+  regular: number;
+  roundup: number;
+  saveback: number;
+  total: number;
+}
+
+export interface Sources {
+  regular: SourceStats;   // the holder's usual buys (plans and manual orders)
+  roundup: SourceStats;   // spare change on card payments: the holder's money too
+  saveback: SourceStats;  // offered by Trade Republic
+  monthly: SourceMonth[];
+}
+
 export interface View {
   kpis: {
     contributions: number;
@@ -127,6 +152,7 @@ export interface View {
   };
   etfs: EtfRow[];
   allocation: { isin: string; name: string; value: number; pct: number }[];
+  sources: Sources;
   series: SeriesPoint[];
   stocks: StockRow[];
   realisedTotal: number;
@@ -144,6 +170,30 @@ export function lastTransactionPrices(model: Model): Record<string, number> {
   for (const e of model.etf_journal) if (e.price) p[e.isin] = n(e.price);
   for (const t of model.stock_trades) if (t.price) p[t.isin] = n(t.price);
   return p;
+}
+
+/** Split the ETF buys by origin: usual buys, card round-ups, saveback. */
+function computeSources(model: Model, px: Record<string, number>): Sources {
+  const stats = (): SourceStats => ({ invested: 0, value: 0, gain: 0, gainPct: 0 });
+  const out = { regular: stats(), roundup: stats(), saveback: stats() };
+  const monthly: SourceMonth[] = model.monthly_value.map((m) => (
+    { year: m.year, month: m.month, regular: 0, roundup: 0, saveback: 0, total: 0 }));
+  const monthOf = new Map(monthly.map((m) => [m.year * 12 + m.month, m]));
+  for (const e of model.etf_journal) {
+    if (e.kind === "sell") continue;
+    const src = e.kind === "saveback" ? "saveback" : e.comment === "card_roundup" ? "roundup" : "regular";
+    const total = n(e.total);
+    out[src].invested += total;
+    out[src].value += n(e.shares) * (px[e.isin] ?? 0);
+    const m = monthOf.get(+e.date.slice(0, 4) * 12 + +e.date.slice(5, 7))!;
+    m[src] += total;
+    m.total += total;
+  }
+  for (const s of Object.values(out)) {
+    s.gain = s.value - s.invested;
+    s.gainPct = s.invested ? s.gain / s.invested : 0;
+  }
+  return { ...out, monthly };
 }
 
 export function computeView(model: Model, prices?: Record<string, number>): View {
@@ -181,13 +231,9 @@ export function computeView(model: Model, prices?: Record<string, number>): View
   const gain = currentValue - totalCost;
   const gainPct = totalCost ? gain / totalCost : 0;
 
+  const sources = computeSources(model, px);
   // Saveback contribution = current worth of the "free" shares.
-  const savebackShares = new Map<string, number>();
-  for (const e of model.etf_journal)
-    if (e.kind === "saveback")
-      savebackShares.set(e.isin, (savebackShares.get(e.isin) ?? 0) + n(e.shares));
-  let savebackContribution = 0;
-  for (const [isin, sh] of savebackShares) savebackContribution += sh * (px[isin] ?? 0);
+  const savebackContribution = sources.saveback.value;
 
   const allocation = etfs
     .filter((e) => e.value > 0)
@@ -355,7 +401,7 @@ export function computeView(model: Model, prices?: Record<string, number>): View
   return {
     kpis: { contributions, savebackReceived, totalCost, fees, currentValue,
             gain, gainPct, savebackContribution },
-    etfs, allocation, series, stocks, realisedTotal,
+    etfs, allocation, sources, series, stocks, realisedTotal,
     tax: model.tax, prices: px, pricesAreFallback, years, byYear, byAsset,
   };
 }
