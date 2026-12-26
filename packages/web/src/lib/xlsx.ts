@@ -334,15 +334,15 @@ const LABELS: Record<string, Labels> = {
   en: {
     sheets: ["Read me", "Dashboard", "Yearly", "By ETF", "Tax", "Stock Picking-IPO"], total: "Total",
     db_title: "Dashboard — overview",
-    db_cards: ["Contributions\n(buys)", "Saveback\nreceived", "Total cost\n(buys + saveback)", "Fees", "Portfolio\ncurrent value", "Gain/loss (€)", "Gain/loss (%)"],
+    db_cards: ["Contributions\n(buys)", "Saveback\nreceived", "Total cost\n(buys + saveback − sales)", "Fees", "Portfolio\ncurrent value", "Gain/loss (€)", "Gain/loss (%)"],
     db_perf: "Performance", db_perf_cols: ["—", "Basis", "Gain/loss (€)", "Gain/loss (%)", "What it measures"],
     db_perf_tr: "Performance\n(TR method)", db_perf_tr_m: "Return on all invested money",
     db_perf_sav: "Saveback contribution", db_perf_sav_m: "Today's value of offered shares (+ their perf)",
     db_perf_note: '"Performance" = your market gain (like TR). "Saveback contribution" = today\'s value of offered shares.',
     db_month_section: "Monthly detail — portfolio value over time",
-    db_mcols: ["Month", "Buys (€)", "Saveback (€)", "Cost of month (€)", "Cumulative cost (€)", "Portfolio value (€)", "Unrealised gain/loss (€)", "Unrealised gain/loss (%)"],
+    db_mcols: ["Month", "Buys (€)", "Saveback (€)", "Cost of month (€)", "Cumulative cost (€)", "Portfolio value (€)", "Gain/loss (€)", "Gain/loss (%)"],
     db_month_note: "Portfolio value = your shares priced at each month's transactions; last point = current price. Indicative (prices at transaction dates).",
-    db_chart_line: "Invested cost vs portfolio value", db_chart_bar: "Unrealised gain/loss over time (€)", db_chart_pie: "Split (current value)",
+    db_chart_line: "Invested cost vs portfolio value", db_chart_bar: "Gain/loss over time (€)", db_chart_pie: "Split (current value)",
     yr_title: "Yearly summary — contributions and performance",
     yr_cols: ["Year", "Buys (€)", "Saveback (€)", "Fees (€)", "Total cost (€)", "Current value (€)", "Gain/loss (€)", "Gain/loss (%)"],
     etf_title: "Summary by ETF / stock",
@@ -373,15 +373,15 @@ const LABELS: Record<string, Labels> = {
   fr: {
     sheets: ["Read me", "Dashboard", "Yearly", "By ETF", "Tax", "Stock Picking-IPO"], total: "Total",
     db_title: "Dashboard — synthèse globale",
-    db_cards: ["Versements\n(achats)", "Saveback\nreçu", "Coût total\n(achats + saveback)", "Frais", "Valeur actuelle\nportefeuille", "+/- value (€)", "+/- value (%)"],
+    db_cards: ["Versements\n(achats)", "Saveback\nreçu", "Coût total\n(achats + saveback − ventes)", "Frais", "Valeur actuelle\nportefeuille", "+/- value (€)", "+/- value (%)"],
     db_perf: "Performance", db_perf_cols: ["—", "Base de calcul", "+/- value (€)", "+/- value (%)", "Ce que ça mesure"],
     db_perf_tr: "Performance\n(méthode TR)", db_perf_tr_m: "Rendement de tout l'argent investi",
     db_perf_sav: "Apport du saveback", db_perf_sav_m: "Valeur actuelle des parts offertes (+ leur perf)",
     db_perf_note: '"Performance" = ta plus-value de marché (comme l\'affiche TR). "Apport du saveback" = ce que valent aujourd\'hui les parts offertes.',
     db_month_section: "Détail mensuel — valeur du portefeuille au fil du temps",
-    db_mcols: ["Mois", "Achats (€)", "Saveback (€)", "Coût du mois (€)", "Cumul coût (€)", "Valeur portefeuille (€)", "+/- value latente (€)", "+/- value latente (%)"],
+    db_mcols: ["Mois", "Achats (€)", "Saveback (€)", "Coût du mois (€)", "Cumul coût (€)", "Valeur portefeuille (€)", "+/- value (€)", "+/- value (%)"],
     db_month_note: "Valeur portefeuille = tes parts valorisées au cours de chaque mois (prix des transactions TR) ; dernier point = cours du jour. Vue indicative.",
-    db_chart_line: "Coût investi vs valeur du portefeuille", db_chart_bar: "+/- value latente au fil du temps (€)", db_chart_pie: "Répartition (valeur actuelle)",
+    db_chart_line: "Coût investi vs valeur du portefeuille", db_chart_bar: "+/- value au fil du temps (€)", db_chart_pie: "Répartition (valeur actuelle)",
     yr_title: "Récapitulatif par année — versements et performance",
     yr_cols: ["Année", "Achats (€)", "Saveback (€)", "Frais (€)", "Coût total (€)", "Valeur actuelle (€)", "+/- value (€)", "+/- value (%)"],
     etf_title: "Récapitulatif par ETF / action",
@@ -489,26 +489,28 @@ export function buildWorkbookFromView(v: View, lang: "en" | "fr"): Uint8Array {
     // Monthly detail
     sh.put(15, 2, L.db_month_section, section()); sh.merge(15, 2, 15, 9);
     L.db_mcols.forEach((t, i) => sh.put(16, 2 + i, t, hdr()));
-    const monthAgg = new Map<string, { buys: number; saveback: number }>();
-    for (const y of v.years) for (const m of v.byYear[y].monthly) monthAgg.set(`${y}-${m.month}`, { buys: m.buys, saveback: m.saveback });
+    // ETF money only, like the value next to it; aligned with `v.series`.
+    const inflow = v.sources.monthly;
+    let paid = 0;
     const r0 = 17;
     const cats: string[] = [], costs: number[] = [], vals: number[] = [], unreal: number[] = [];
     v.series.forEach((pt, i) => {
       const r = r0 + i;
-      const agg = monthAgg.get(`${pt.year}-${pt.month}`) ?? { buys: 0, saveback: 0 };
+      const m = inflow[i];
+      paid += m.total;
       const cat = `${abbr[pt.month - 1]} ${pt.year}`;
       const un = pt.value - pt.cost;
       sh.put(r, 2, cat, labelC());
-      sh.put(r, 3, agg.buys, eur()); sh.put(r, 4, agg.saveback, eur());
-      sh.put(r, 5, agg.buys + agg.saveback, eur()); sh.put(r, 6, pt.cost, eur());
+      sh.put(r, 3, m.regular + m.roundup, eur()); sh.put(r, 4, m.saveback, eur());
+      sh.put(r, 5, pt.cost - (v.series[i - 1]?.cost ?? 0), eur()); sh.put(r, 6, pt.cost, eur());
       sh.put(r, 7, pt.value, eur()); sh.put(r, 8, un, eurPL(un));
-      sh.put(r, 9, pt.cost > 0 ? un / pt.cost : 0, pctPL(pt.cost > 0 ? un / pt.cost : 0));
+      sh.put(r, 9, paid ? un / paid : 0, pctPL(paid ? un / paid : 0));
       cats.push(cat); costs.push(pt.cost); vals.push(pt.value); unreal.push(un);
     });
     const rt = r0 + v.series.length;
     sh.put(rt, 2, L.total, total());
-    sh.put(rt, 3, v.series.reduce((a, p) => a + (monthAgg.get(`${p.year}-${p.month}`)?.buys ?? 0), 0), eur(true));
-    sh.put(rt, 4, v.series.reduce((a, p) => a + (monthAgg.get(`${p.year}-${p.month}`)?.saveback ?? 0), 0), eur(true));
+    sh.put(rt, 3, k.contributions, eur(true));
+    sh.put(rt, 4, k.savebackReceived, eur(true));
     sh.put(rt, 5, k.totalCost, eur(true));
     sh.put(rt, 6, v.series.length ? v.series[v.series.length - 1].cost : 0, eur(true));
     sh.put(rt, 7, k.currentValue, eur(true));
