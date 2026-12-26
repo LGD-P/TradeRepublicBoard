@@ -5,10 +5,15 @@
  * It takes a `prices` map (ISIN -> current price). When omitted it falls back to
  * each instrument's **last transaction price**, so the dashboard is fully usable
  * offline, with zero network, straight from the CSV.
+ *
+ * Costs are net of sales (money in - money taken out), so `gain = value - cost`
+ * keeps what was earned on shares already sold. Percentages divide by the money
+ * put in, which a sale does not shrink.
  */
 import type { Model } from "./model.js";
 
 const n = (s: string | null | undefined): number => (s == null ? 0 : Number(s));
+const ratio = (part: number, whole: number): number => (whole > 0 ? part / whole : 0);
 
 export interface EtfRow {
   isin: string;
@@ -265,6 +270,7 @@ export function computeView(model: Model, prices?: Record<string, number>): View
 
   // Aggregate the ETF journal per instrument.
   const map = new Map<string, EtfRow>();
+  const bought = new Map<string, number>();   // shares ever received, sales ignored
   for (const e of model.etf_journal) {
     let r = map.get(e.isin);
     if (!r) {
@@ -275,24 +281,25 @@ export function computeView(model: Model, prices?: Record<string, number>): View
     r.shares += n(e.shares);
     if (e.kind === "buy") r.buys += n(e.total);
     else if (e.kind === "saveback") r.saveback += n(e.total);
+    r.costBasis += n(e.total);   // a sale has a negative total
+    if (e.kind !== "sell") bought.set(e.isin, (bought.get(e.isin) ?? 0) + n(e.shares));
   }
   const etfs = [...map.values()].map((r) => {
     r.price = px[r.isin] ?? 0;
-    r.costBasis = r.buys + r.saveback;
     r.value = r.shares * r.price;
     r.gain = r.value - r.costBasis;
-    r.gainPct = r.costBasis ? r.gain / r.costBasis : 0;
+    r.gainPct = ratio(r.gain, r.buys + r.saveback);
     return r;
   });
   etfs.sort((a, b) => b.value - a.value);
 
   const contributions = etfs.reduce((s, e) => s + e.buys, 0);
   const savebackReceived = etfs.reduce((s, e) => s + e.saveback, 0);
-  const totalCost = contributions + savebackReceived;
+  const totalCost = etfs.reduce((s, e) => s + e.costBasis, 0);
   const fees = model.etf_journal.reduce((s, e) => s + n(e.fee), 0);
   const currentValue = etfs.reduce((s, e) => s + e.value, 0);
   const gain = currentValue - totalCost;
-  const gainPct = totalCost ? gain / totalCost : 0;
+  const gainPct = ratio(gain, contributions + savebackReceived);
 
   const sources = computeSources(model, px);
   // Saveback contribution = current worth of the "free" shares.
@@ -304,10 +311,13 @@ export function computeView(model: Model, prices?: Record<string, number>): View
                    pct: currentValue ? e.value / currentValue : 0 }));
 
   const lastIdx = model.monthly_value.length - 1;
+  // The model's cumulative cost only counts what was bought: take the sales off.
+  const soldBy = (year: number, month: number) => model.etf_journal.reduce((s, e) =>
+    e.kind === "sell" && +e.date.slice(0, 4) * 12 + +e.date.slice(5, 7) <= year * 12 + month ? s - n(e.total) : s, 0);
   const series: SeriesPoint[] = model.monthly_value.map((m, i) => ({
     year: m.year,
     month: m.month,
-    cost: n(m.cumulative_cost),
+    cost: n(m.cumulative_cost) - soldBy(m.year, m.month),
     value: i === lastIdx ? currentValue : n(m.portfolio_value),
   }));
 
@@ -338,46 +348,48 @@ export function computeView(model: Model, prices?: Record<string, number>): View
     mvs.push({ year: +tr.date.slice(0, 4), month: +tr.date.slice(5, 7), isin: tr.isin, name: tr.name,
                kind: sell ? "sell" : "buy", shares: sell ? -n(tr.qty) : n(tr.qty), total: sell ? -n(tr.amount) : n(tr.amount), price: n(tr.price) });
   }
-  // Contribution helper: buys & saveback are money in; sells are not a cost.
-  const contribOf = (m: Mv): number => (m.kind === "buy" || m.kind === "saveback") ? m.total : 0;
+  // Money put in (the base of every percentage): sales, negative, are left out.
+  const paidOf = (m: Mv): number => Math.max(0, m.total);
 
   const years = [...new Set(mvs.map((m) => m.year))].sort((a, b) => a - b);
   const byYear: Record<number, YearDetail> = {};
   for (const y of years) {
-    const rows = new Map<string, YearEtfRow>();
+    const rows = new Map<string, YearEtfRow & { paid: number }>();
     // Per month: aggregate buys/saveback + a per-instrument cohort breakdown.
-    interface MInstr { name: string; buys: number; saveback: number; shares: number; }
+    interface MInstr { name: string; buys: number; saveback: number; cost: number; shares: number; }
     const months = new Map<number, { buys: number; saveback: number; instr: Map<string, MInstr> }>();
     for (const m of mvs) {
       if (m.year !== y) continue;
       let r = rows.get(m.isin);
-      if (!r) rows.set(m.isin, (r = { isin: m.isin, name: m.name, shares: 0, cost: 0, value: 0, gain: 0, gainPct: 0 }));
+      if (!r) rows.set(m.isin, (r = { isin: m.isin, name: m.name, shares: 0, cost: 0, value: 0, gain: 0, gainPct: 0, paid: 0 }));
       r.shares += m.shares;
-      r.cost += contribOf(m);
+      r.cost += m.total;
+      r.paid += paidOf(m);
       let mm = months.get(m.month);
       if (!mm) months.set(m.month, (mm = { buys: 0, saveback: 0, instr: new Map() }));
       if (m.kind === "buy") mm.buys += m.total;
       else if (m.kind === "saveback") mm.saveback += m.total;
       let mi = mm.instr.get(m.isin);
-      if (!mi) mm.instr.set(m.isin, (mi = { name: m.name, buys: 0, saveback: 0, shares: 0 }));
+      if (!mi) mm.instr.set(m.isin, (mi = { name: m.name, buys: 0, saveback: 0, cost: 0, shares: 0 }));
       if (m.kind === "buy") mi.buys += m.total;
       else if (m.kind === "saveback") mi.saveback += m.total;
+      mi.cost += m.total;
       mi.shares += m.shares;
     }
-    const yEtfs = [...rows.values()].map((r) => {
+    const yEtfs = [...rows.values()].map(({ paid, ...r }) => {
       r.value = r.shares * (px[r.isin] ?? 0);
       r.gain = r.value - r.cost;
-      r.gainPct = r.cost ? r.gain / r.cost : 0;
+      r.gainPct = ratio(r.gain, paid);
       return r;
     }).sort((a, b) => b.value - a.value);
     const monthly: YearMonthRow[] = [...months.entries()].sort((a, b) => a[0] - b[0]).map(([month, mm]) => {
       const instruments: YearMonthInstr[] = [...mm.instr.entries()].map(([isin, mi]) => {
-        const cost = mi.buys + mi.saveback;
+        const cost = mi.cost;
         const value = mi.shares * (px[isin] ?? 0);
-        return { isin, name: mi.name, buys: mi.buys, saveback: mi.saveback, cost, value, gain: value - cost, gainPct: cost ? (value - cost) / cost : 0 };
+        return { isin, name: mi.name, buys: mi.buys, saveback: mi.saveback, cost, value, gain: value - cost, gainPct: ratio(value - cost, mi.buys + mi.saveback) };
       }).sort((a, b) => b.cost - a.cost);
       const value = instruments.reduce((s, i) => s + i.value, 0);
-      const cost = mm.buys + mm.saveback;
+      const cost = instruments.reduce((s, i) => s + i.cost, 0);
       return { month, buys: mm.buys, saveback: mm.saveback, cost, value, gain: value - cost, instruments };
     });
     byYear[y] = { etfs: yEtfs, monthly };
@@ -400,7 +412,7 @@ export function computeView(model: Model, prices?: Record<string, number>): View
     if (isEtf) {
       const e = etfByIsin.get(isin)!;
       shares0 = e.shares; invested = e.costBasis; value = e.value; gainv = e.gain; gainPct0 = e.gainPct;
-      avgCost = shares0 ? invested / shares0 : 0;
+      avgCost = ratio(e.buys + e.saveback, bought.get(isin) ?? 0);
     } else {
       const s = stockByIsin.get(isin);
       shares0 = s?.shares ?? 0; invested = s?.remainingCost ?? 0; value = s?.value ?? 0;
@@ -414,18 +426,17 @@ export function computeView(model: Model, prices?: Record<string, number>): View
       if (!yy) yMap.set(m.year, (yy = { buys: 0, saveback: 0, cost: 0, shares: 0, months: new Map() }));
       let mm = yy.months.get(m.month);
       if (!mm) yy.months.set(m.month, (mm = { buys: 0, saveback: 0, cost: 0, shares: 0 }));
-      const c = contribOf(m);
       if (m.kind === "buy") { yy.buys += m.total; mm.buys += m.total; }
       else if (m.kind === "saveback") { yy.saveback += m.total; mm.saveback += m.total; }
-      yy.cost += c; mm.cost += c; yy.shares += m.shares; mm.shares += m.shares;
+      yy.cost += m.total; mm.cost += m.total; yy.shares += m.shares; mm.shares += m.shares;
     }
     const yearRows: AssetYearRow[] = [...yMap.entries()].sort((a, b) => a[0] - b[0]).map(([year, yy]) => {
       const yValue = yy.shares * price, yGain = yValue - yy.cost;
       const monthsArr: AssetMonthRow[] = [...yy.months.entries()].sort((a, b) => a[0] - b[0]).map(([month, mm]) => {
         const mValue = mm.shares * price, mGain = mValue - mm.cost;
-        return { month, buys: mm.buys, saveback: mm.saveback, cost: mm.cost, value: mValue, gain: mGain, gainPct: mm.cost ? mGain / mm.cost : 0 };
+        return { month, buys: mm.buys, saveback: mm.saveback, cost: mm.cost, value: mValue, gain: mGain, gainPct: ratio(mGain, mm.buys + mm.saveback) };
       });
-      return { year, buys: yy.buys, saveback: yy.saveback, cost: yy.cost, value: yValue, gain: yGain, gainPct: yy.cost ? yGain / yy.cost : 0, months: monthsArr };
+      return { year, buys: yy.buys, saveback: yy.saveback, cost: yy.cost, value: yValue, gain: yGain, gainPct: ratio(yGain, yy.buys + yy.saveback), months: monthsArr };
     });
 
     // Monthly cost-vs-value series along the global timeline: cumulative shares ×
@@ -438,7 +449,7 @@ export function computeView(model: Model, prices?: Record<string, number>): View
       if (firstKey === null) firstKey = key;
       if (m.price) priceOf.set(key, m.price);
       const d = deltaOf.get(key) ?? { shares: 0, cost: 0 };
-      d.shares += m.shares; d.cost += contribOf(m);
+      d.shares += m.shares; d.cost += m.total;
       deltaOf.set(key, d);
     }
     const timeline = model.monthly_value.map((mv) => `${mv.year}-${String(mv.month).padStart(2, "0")}`);

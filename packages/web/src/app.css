@@ -298,6 +298,12 @@ a.ah-isin:hover { color: var(--accent); }
 .tax-notes { margin: 16px 0 0; padding-left: 18px; color: var(--text-2); font-size: 12.5px; }
 .tax-notes li { margin: 4px 0; }
 
+/* failed import: shown above the page, or under the drop zone */
+.import-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
+  padding: 11px 14px; font-size: 13px; text-align: left; color: var(--loss); background: var(--surface);
+  border: 1px solid var(--loss); border-radius: var(--radius-sm); }
+.dz .import-err { margin-top: 18px; color: var(--loss); }
+
 /* drop zone (empty state) */
 .empty { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
 .dz { max-width: 520px; width: 100%; text-align: center; }

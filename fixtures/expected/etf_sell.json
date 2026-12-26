@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "instruments": [
+    {
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)"
+    },
+    {
+      "isin": "IE00B5BMR087",
+      "name": "iShares Core S&P 500 USD (Acc)"
+    }
+  ],
+  "etf_journal": [
+    {
+      "date": "2024-06-03",
+      "kind": "buy",
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)",
+      "price": "100.0000",
+      "shares": "10.0000000000",
+      "total": "1000.00",
+      "fee": "0.00",
+      "comment": null
+    },
+    {
+      "date": "2024-06-03",
+      "kind": "buy",
+      "isin": "IE00B5BMR087",
+      "name": "iShares Core S&P 500 USD (Acc)",
+      "price": "500.0000",
+      "shares": "1.0000000000",
+      "total": "500.00",
+      "fee": "0.00",
+      "comment": null
+    },
+    {
+      "date": "2025-02-03",
+      "kind": "sell",
+      "isin": "IE00B4L5Y983",
+      "name": "iShares Core MSCI World USD (Acc)",
+      "price": "120.0000",
+      "shares": "-5.0000000000",
+      "total": "-600.00",
+      "fee": "0.00",
+      "comment": "sell"
+    },
+    {
+      "date": "2025-03-03",
+      "kind": "sell",
+      "isin": "IE00B5BMR087",
+      "name": "iShares Core S&P 500 USD (Acc)",
+      "price": "550.0000",
+      "shares": "-1.0000000000",
+      "total": "-550.00",
+      "fee": "0.00",
+      "comment": "sell"
+    }
+  ],
+  "stock_trades": [],
+  "stock_positions": [],
+  "monthly_value": [
+    {
+      "year": 2024,
+      "month": 6,
+      "buys": "1500.00",
+      "saveback": "0.00",
+      "cost_of_month": "1500.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 7,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 8,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 9,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 10,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 11,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2024,
+      "month": 12,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2025,
+      "month": 1,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1500.00"
+    },
+    {
+      "year": 2025,
+      "month": 2,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "1100.00"
+    },
+    {
+      "year": 2025,
+      "month": 3,
+      "buys": "0.00",
+      "saveback": "0.00",
+      "cost_of_month": "0.00",
+      "cumulative_cost": "1500.00",
+      "portfolio_value": "600.00"
+    }
+  ],
+  "tax": [
+    {
+      "year": 2024,
+      "interest": "0.00",
+      "realised_gain": "0.00",
+      "contributions": "1500.00"
+    },
+    {
+      "year": 2025,
+      "interest": "0.00",
+      "realised_gain": "150.00",
+      "contributions": "0.00"
+    }
+  ]
+}

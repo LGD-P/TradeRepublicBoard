@@ -1,12 +1,14 @@
 import { get, writable } from "svelte/store";
 
-import { computeModel, computeView, lastTransactionPrices, parseCsv, type Model, type View } from "@tr/core";
+import { computeModel, computeView, lastTransactionPrices, missingColumns, parseCsv, type Model, type View } from "@tr/core";
 
+import type { Key } from "./i18n";
 import sampleCsv from "./sample_transactions.csv?raw";
 
 export const view = writable<View | null>(null);
 export const usingSample = writable(false);
-export const errorMsg = writable<string | null>(null);
+/** Why the last import failed; `missing` lists absent columns when only a few are. */
+export const importError = writable<{ key: Key; missing: string[] } | null>(null);
 
 // Imported data + prices live in sessionStorage: they survive a page refresh
 // but are cleared when the tab closes — no long-term retention.
@@ -86,10 +88,15 @@ function recompute(): void {
 }
 
 export function loadCsvText(text: string, sample = false): void {
+  const missing = missingColumns(text);
+  if (missing.length) {
+    importError.set({ key: "err_not_tr", missing: missing.length <= 3 ? missing : [] });
+    return;
+  }
   try {
     model = computeModel(parseCsv(text));
     usingSample.set(sample);
-    errorMsg.set(null);
+    importError.set(null);
     recompute();
     if (typeof sessionStorage !== "undefined") {
       if (sample) sessionStorage.removeItem(CSV_KEY);
@@ -97,8 +104,8 @@ export function loadCsvText(text: string, sample = false): void {
     }
     // Refresh live prices once on a real import (when online prices are on).
     if (!sample && get(autoRefresh)) void refreshPrices();
-  } catch (e) {
-    errorMsg.set(e instanceof Error ? e.message : "Could not read this file.");
+  } catch {
+    importError.set({ key: "err_unreadable", missing: [] });
   }
 }
 
@@ -151,7 +158,6 @@ export async function refreshPrices(): Promise<{ ok: number; fail: number }> {
   const isins = [...new Set([...v.etfs.map((e) => e.isin), ...v.stocks.map((s) => s.isin)])].filter(Boolean);
   if (!isins.length) return { ok: 0, fail: 0 };
   refreshing.set(true);
-  errorMsg.set(null);
   try {
     const results = await Promise.allSettled(isins.map(async (isin) => {
       const r = await fetch(`${base}/?isin=${encodeURIComponent(isin)}`, { signal: AbortSignal.timeout(15000) });
@@ -187,7 +193,7 @@ export function clearData(): void {
   refreshedAt.set(null);
   view.set(null);
   usingSample.set(false);
-  errorMsg.set(null);
+  importError.set(null);
   if (typeof sessionStorage !== "undefined") {
     sessionStorage.removeItem(CSV_KEY);
     sessionStorage.removeItem(PX_KEY);

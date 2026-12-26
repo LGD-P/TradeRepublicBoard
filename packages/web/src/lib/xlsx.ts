@@ -502,7 +502,7 @@ export function buildWorkbookFromView(v: View, lang: "en" | "fr"): Uint8Array {
       sh.put(r, 3, agg.buys, eur()); sh.put(r, 4, agg.saveback, eur());
       sh.put(r, 5, agg.buys + agg.saveback, eur()); sh.put(r, 6, pt.cost, eur());
       sh.put(r, 7, pt.value, eur()); sh.put(r, 8, un, eurPL(un));
-      sh.put(r, 9, pt.cost ? un / pt.cost : 0, pctPL(pt.cost ? un / pt.cost : 0));
+      sh.put(r, 9, pt.cost > 0 ? un / pt.cost : 0, pctPL(pt.cost > 0 ? un / pt.cost : 0));
       cats.push(cat); costs.push(pt.cost); vals.push(pt.value); unreal.push(un);
     });
     const rt = r0 + v.series.length;
