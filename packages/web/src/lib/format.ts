@@ -1,9 +1,12 @@
-import { get } from "svelte/store";
+import { fromStore } from "svelte/store";
 
 import { lang } from "./i18n";
 
+// Reactive read: figures already on screen re-render when the language changes.
+const current = fromStore(lang);
+
 function loc(): string {
-  return get(lang) === "fr" ? "fr-FR" : "en-US";
+  return current.current === "fr" ? "fr-FR" : "en-US";
 }
 
 /** Amount with two decimals, localised (no currency symbol). */
@@ -30,6 +33,13 @@ export function pct(v: number): string {
   }).format(Math.abs(v));
 }
 
+/** Unsigned percent from a ratio, for a part of a whole (0.084 -> "8.4%"). */
+export function share(v: number): string {
+  return new Intl.NumberFormat(loc(), {
+    style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
+  }).format(v);
+}
+
 export function shares(v: number): string {
   return new Intl.NumberFormat(loc(), { maximumFractionDigits: 4 }).format(v);
 }
@@ -40,7 +50,7 @@ const MONTHS = {
 };
 
 export function monthLabel(year: number, month: number): string {
-  const l = get(lang) === "fr" ? "fr" : "en";
+  const l = current.current === "fr" ? "fr" : "en";
   return `${MONTHS[l][month - 1]} ${year}`;
 }
 

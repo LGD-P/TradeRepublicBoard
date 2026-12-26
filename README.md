@@ -32,9 +32,11 @@ For development instead: `cd packages/web && npm install && npm run dev` (Node 2
 
 ### What you get
 
-- **Overview** — portfolio value, KPIs (contributions, saveback, fees, market
-  performance, saveback worth), a value-vs-cost chart, an allocation donut,
-  movers and a holdings table.
+- **Overview** — portfolio value, KPIs (contributions, total cost, fees, market
+  performance, saveback and round-up worth), a value-vs-cost chart, an allocation
+  donut, movers and a holdings table.
+- **Round-up & saveback** (Performance page) — what each one brought in, its share
+  of every month's investment, and an adjustable compound-interest illustration.
 - **Click any holding → its own page** — a value-over-time chart for *that* line
   and its investment history, year by year and month by month.
 - **Per-year monthly recap** with **expandable rows**: open a month to see each
@@ -228,6 +230,9 @@ Security and privacy are first-class goals here — see **[SECURITY.md](SECURITY
   other `TRADING` transactions, routed to their own view.
 - **Savebacks** — a `BENEFITS_SAVEBACK` credit reinvested by a buy of the same
   amount is tagged as a *Saveback* (the "free" shares).
+- **Round-ups** — Trade Republic does not label them in its export, so they are
+  recognised as savings plan executions with irregular amounts. They count as your
+  own contributions (details and limits in `docs/MODEL.md`).
 - **Realised gains** use the **weighted-average cost** method.
 - **Portfolio value over time** is *indicative*: it prices each month at *its own
   transactions* (the only prices in the export); the last point uses the current
