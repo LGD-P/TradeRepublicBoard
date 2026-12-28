@@ -15,7 +15,7 @@
     "decimal.js": "^10.4.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.4",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
     "vitest": "^5.0.3"
   }
